@@ -1,0 +1,382 @@
+import React, { useRef, useState, useEffect } from "react";
+import * as yup from "yup";
+import { useForm, Controller } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import AxiosInstance from "../../../api/axios/axios";
+import { endPoints } from "../../../api/endPoint/endPoint";
+
+// ---------- Validation Schema ----------
+const schema = yup.object({
+  otp: yup
+    .string()
+    .matches(/^\d{6}$/, "Enter the 6-digit code")
+    .required("OTP is required"),
+});
+
+// ---------- Success Modal Component ----------
+function SuccessModal({ open, onClose }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      style={{
+        border: "none",
+        borderRadius: 12,
+        padding: 20,
+        boxShadow: "0 20px 60px rgba(0,0,0,.2)",
+        maxWidth: 360,
+        width: "90%",
+        textAlign: "center",
+      }}
+    >
+      <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
+        Verified successfully 
+      </div>
+      <p style={{ margin: 0, opacity: 0.8 }}>
+        You will be redirected to the login page.
+      </p>
+      <div style={{ marginTop: 16 }}>
+        <button
+          onClick={onClose}
+          style={{
+            padding: "8px 14px",
+            borderRadius: 8,
+            border: "1px solid #ddd",
+            cursor: "pointer",
+          }}
+        >
+          Continue
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+//  Main OTP Verification Component
+export default function OtpVerify() {
+  
+  // Fetching user context (email and token) from Local Storage
+  const [userContext] = useState(() => {
+    try {
+      return {
+        email: localStorage.getItem("email"),
+        token: localStorage.getItem("token"),
+        userId: localStorage.getItem("userId")
+      };
+    } catch {
+      return { email: null, token: null , userId:null};
+    }
+  });
+
+  // 2. Form Setup
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: yupResolver(schema),
+    defaultValues: { otp: "" },
+    mode: "onChange",
+  });
+
+  // 3. OTP UI State & Logic
+  const INPUT_COUNT = 6;
+  const inputsRef = useRef(Array.from({ length: INPUT_COUNT }, () => React.createRef()));
+  const [digits, setDigits] = useState(Array(INPUT_COUNT).fill(""));
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [resendStatus, setResendStatus] = useState("");
+
+  const setOtpValue = (arr) => {
+    const next = arr.join("");
+    setValue("otp", next, { shouldValidate: true }); 
+  };
+
+  const focusIndex = (i) => {
+    const ref = inputsRef.current[i]?.current;
+    if (ref) 
+      {
+        ref.focus();
+      }
+  };
+
+  const handleChange = (i, val) => {
+    let v = val.replace(/\D/g, "");
+    if (v.length > 1) v = v[0];
+    const next = [...digits];
+    next[i] = v || "";
+    setDigits(next);
+    setOtpValue(next);
+    if (v && i < INPUT_COUNT - 1) focusIndex(i + 1);
+  };
+
+  const handleKeyDown = (i, e) => {
+    if (e.key === "Backspace") {
+      if (!digits[i] && i > 0) {
+        e.preventDefault();
+        focusIndex(i - 1);
+      } else if (digits[i]) {
+        const next = [...digits];
+        next[i] = "";
+        setDigits(next);
+        setOtpValue(next);
+      }
+    }
+    if (e.key === "ArrowLeft" && i > 0) {
+      e.preventDefault();
+      focusIndex(i - 1);
+    }
+    if (e.key === "ArrowRight" && i < INPUT_COUNT - 1) {
+      e.preventDefault();
+      focusIndex(i + 1);
+    }
+  };
+
+  const handlePaste = (i, e) => {
+    const text = e.clipboardData.getData("text").replace(/\D/g, "");
+    if (!text) return;
+    e.preventDefault();
+    const next = [...digits];
+    for (let k = 0; k < INPUT_COUNT && i + k < INPUT_COUNT; k++) {
+      next[i + k] = text[k] || "";
+    }
+    setDigits(next);
+    setOtpValue(next);
+    const firstEmpty = next.findIndex((x) => x === "");
+    focusIndex(firstEmpty === -1 ? INPUT_COUNT - 1 : firstEmpty);
+  };
+  
+  // ---------- Resend OTP Timer ----------
+  const RESEND_SECONDS = 30;
+  const [remain, setRemain] = useState(0); 
+  
+  useEffect(() => {
+    if (remain <= 0) return;
+    const t = setInterval(() => setRemain((s) => s - 1), 1000);
+    return () => clearInterval(t);
+  }, [remain]);
+
+  const handleResend = async () => {
+    if (remain > 0 || !userContext.token || !userContext.email) return;
+
+    setResendStatus("Sending...");
+    try {
+      // Token will be automatically included by Axios Interceptor
+      await AxiosInstance.post(endPoints.auth.otp, { email: userContext.email }); 
+      
+      setRemain(RESEND_SECONDS);
+      setDigits(Array(INPUT_COUNT).fill(""));
+      setOtpValue(Array(INPUT_COUNT).fill(""));
+      focusIndex(0);
+      setResendStatus("New OTP sent!");
+    } catch (err) {
+      console.error(err);
+      setResendStatus("Failed to resend. Try again later.");
+    }
+  };
+
+  // ---------- Submit Verification ----------
+  const onSubmit = async (data) => {
+    if (!userContext.token || !userContext.email) {
+      alert("Missing user context. Please re-register or go to login.");
+      return;
+    }
+
+    try {
+      const payload = { 
+        email: userContext.email, 
+        otp: data.otp,
+      }; 
+
+      // Token is AUTOMATICALLY included in headers by Axios Interceptor
+      const resp = await AxiosInstance.post(
+        endPoints.auth.otp, 
+        payload
+      );
+
+      const successCondition = resp?.data?.status === true; 
+
+      if (successCondition) {
+        setShowSuccess(true);
+        localStorage.removeItem("token"); 
+        // Clean up token and redirect after verification is successful
+        setTimeout(() => {
+          //  localStorage.removeItem("token"); 
+       
+           window.location.href = "/auth/login"; 
+           console.log("verification complete, redirecting to the login page")
+        }, 1500); 
+
+      } else {
+        alert(resp?.data?.message ?? "Verification failed. Check your OTP.");
+      }
+    } catch (err) {
+      console.error("Verify error:", err);
+      alert("Invalid or expired OTP. Please try again.");
+    }
+  };
+
+  // Error screen if authentication context is missing
+  if (!userContext.token || !userContext.email) {
+    return (
+      <div style={{ padding: 40, color: 'crimson', textAlign: 'center' }}>
+        <h2>Verification Failed</h2>
+        <p>Your authentication context is missing. Please go back to registration or login.</p>
+        <button 
+          onClick={() => { /* Implement your router push here */ alert("Redirecting to login..."); }}
+          style={{ padding: '10px 20px', fontSize: 16, marginTop: 15 }}
+        >
+          Go to Login
+        </button>
+      </div>
+    );
+  }
+
+
+  return (
+    <div
+      style={{
+        maxWidth: 420,
+        margin: "40px auto",
+        padding: 24,
+        border: "1px solid #ddd",
+        borderRadius: 12,
+        boxShadow: "0 4px 12px rgba(0,0,0,.05)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+      }}
+    >
+      <h2 style={{ margin: 0, textAlign: 'center' }}>Verify Email Address</h2>
+      <p style={{ margin: 0, textAlign: 'center', opacity: 0.7 }}>
+        We sent a 6-digit code to <strong>{userContext.email}</strong>
+      </p>
+
+      <form onSubmit={handleSubmit(onSubmit)} style={{ display: "grid", gap: 16 }}>
+        
+        {/* OTP 6 boxes Input */}
+        <Controller
+          control={control}
+          name="otp"
+          render={() => (
+            <div style={{ display: "grid", gap: 6 }}>
+              <label style={{ fontWeight: 500 }}>Enter 6-digit OTP</label>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                {digits.map((d, i) => (
+                  <input
+                    key={i}
+                    ref={inputsRef.current[i]}
+                    value={d}
+                    onChange={(e) => handleChange(i, e.target.value)}
+                    onKeyDown={(e) => handleKeyDown(i, e)}
+                    onPaste={(e) => handlePaste(i, e)}
+                    inputMode="numeric"
+                    pattern="\d*"
+                    maxLength={1}
+                    placeholder="•"
+                    aria-label={`OTP digit ${i + 1}`}
+                    style={{
+                      width: 40,
+                      height: 48,
+                      textAlign: "center",
+                      fontSize: 20,
+                      borderRadius: 8,
+                      border: "1px solid " + (errors.otp ? 'crimson' : '#ccc'),
+                      boxShadow: 'inset 0 1px 3px rgba(0,0,0,.05)',
+                      transition: 'border 0.2s',
+                    }}
+                  />
+                ))}
+              </div>
+              {errors.otp && (
+                <span style={{ color: "crimson", fontSize: 12 }}>{errors.otp.message}</span>
+              )}
+            </div>
+          )}
+        />
+
+        {/* Resend Logic */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: 'center', fontSize: 14 }}>
+            <span style={{ color: remain > 0 ? 'orange' : '#007bff' }}>
+                {resendStatus || (remain > 0 ? `Resend in 0:${String(remain).padStart(2, "0")}` : "Need a new code?")}
+            </span>
+          <button
+            type="button"
+            disabled={isSubmitting || remain > 0}
+            onClick={handleResend}
+            style={{ 
+                padding: '8px 12px',
+                border: 'none', 
+                background: 'none', 
+                color: remain > 0 ? '#999' : '#007bff',
+                cursor: remain > 0 ? 'not-allowed' : 'pointer',
+                fontWeight: 500,
+                textDecoration: 'underline'
+            }}
+          >
+            Resend Code
+          </button>
+        </div>
+
+
+        <button
+          type="submit"
+          disabled={isSubmitting || digits.join("").length !== INPUT_COUNT || !!errors.otp}
+          style={{ 
+            height: 48, 
+            fontSize: 16, 
+            fontWeight: 600,
+            background: isSubmitting || digits.join("").length !== INPUT_COUNT || !!errors.otp ? '#ccc' : '#007bff',
+            color: 'white',
+            border: 'none',
+            borderRadius: 8,
+            cursor: 'pointer'
+          }}
+        >
+          {isSubmitting ? "Verifying..." : "Verify"}
+        </button>
+      </form>
+
+      {/* Success Popup */}
+      <SuccessModal open={showSuccess} onClose={() => setShowSuccess(false)} />
+    </div>
+  );
+}
+
+
+
+///////////////////////////////////////////////
+link to an image
+import React from "react";
+import { Link } from "react-router-dom"; // <--- Import Link
+import logo from "./logo.png"; // Assuming you have an image file
+
+export default function ImageLink() {
+  return (
+    <div>
+      <h1>Click the image to go to Home</h1>
+      
+      {/* Wrap the image inside the Link component */}
+      <Link to="/api/post/list">
+        <img 
+          src="https://via.placeholder.com/150" // Using a placeholder for demo
+          alt="Go to List" 
+          style={{ 
+            border: "2px solid black", 
+            cursor: "pointer" // Changes cursor to a hand icon
+          }} 
+        />
+      </Link>
+      
+    </div>
+  );
+}
