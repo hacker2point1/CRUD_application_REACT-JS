@@ -1,6 +1,6 @@
 import Swal from "sweetalert2";
 
-const HandleDelete = ({ handleDelete }) => {
+const HandleDelete = ({ handleDelete, onCancel }) => {
   const swalWithBootstrapButtons = Swal.mixin({
     customClass: {
       confirmButton: "btn btn-success",
@@ -35,6 +35,7 @@ const HandleDelete = ({ handleDelete }) => {
           text: "Your imaginary file is safe :)",
           icon: "error",
         });
+        if (onCancel) onCancel();
       }
     });
 };

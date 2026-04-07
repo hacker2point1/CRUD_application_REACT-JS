@@ -1,91 +1,190 @@
-import React from "react";
-import axios from "axios";
-
+import React, { useState } from "react";
 import { endPoints } from "../../../api/endPoint/endPoint";
 import AxiosInstance from "../../../api/axios/axios";
 import { useNavigate } from "react-router-dom";
+import styles from "./otp.module.css";
 
 export default function OtpVerify() {
   const userId = localStorage.getItem("userId");
   const email = localStorage.getItem("email");
 
-  const navigate = useNavigate()
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e, index) => {
     const value = e.target.value.replace(/\D/g, "").slice(-1);
     e.target.value = value;
+
     if (value) {
       const next = document.getElementById(`otp-${index + 1}`);
       if (next) next.focus();
     }
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     let otpValue = "";
     for (let i = 0; i < 6; i++) {
       const box = document.getElementById(`otp-${i}`);
       otpValue += box.value;
     }
+
     const data = {
       userId: userId,
       otp: otpValue,
     };
-    console.log("Payload sending to API:", data);
+
     try {
+      setLoading(true);
+
       const response = await AxiosInstance.post(endPoints.auth.otp, data);
 
       if (response.data.status === true) {
         alert("OTP Verified Successfully");
-        navigate('/')
-       
+        navigate("/");
       } else {
         alert(response.data.message);
-         
       }
     } catch (error) {
-      console.log("OTP verification failed", error);
+      alert("OTP verification failed");
+      console.log(error);
+    } finally {
+      setLoading(false);
     }
   };
+
   return (
-    <div style={{ textAlign: "center", marginTop: "40px" }}>
-      <h2>OTP Verification</h2>
-      <p>
-        OTP for the mail <strong>{email}</strong>
-      </p>
-      <h6 style={{
-        color:'green'
-      }}>
-        Enter your OTP below
-      </h6>
+    <div className={styles.otpPage}>
+      <div className={styles.otpCard}>
+        <h2>OTP Verification</h2>
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-          {Array.from({ length: 6 }).map((_, index) => (
-            <input
-              key={index}
-              id={`otp-${index}`}
-              type="text"
-              maxLength="1"
-              
-              onChange={(e) => handleChange(e, index)}
-              style={{
-                width: "40px",
-                height: "40px",
-                textAlign: "center",
-                fontSize: "20px",
-              }}
-            />
-          ))}
-        </div>
+        <p className={styles.emailText}>
+          OTP sent to <strong>{email}</strong>
+        </p>
 
-        <br />
-        <button type="submit" style={{ padding: "10px 20px" }}>
-          Verify OTP
-        </button>
-      </form>
+        <form onSubmit={handleSubmit}>
+          <div className={styles.otpContainer}>
+            {Array.from({ length: 6 }).map((_, index) => (
+              <input
+                key={index}
+                id={`otp-${index}`}
+                type="text"
+                maxLength="1"
+                onChange={(e) => handleChange(e, index)}
+                className={styles.otpInput}
+              />
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className={styles.button}
+          >
+            {loading ? (
+              <div className={styles.loader}></div>
+            ) : (
+              "Verify OTP"
+            )}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
+
+
+
+
+// import React from "react";
+// import axios from "axios";
+
+// import { endPoints } from "../../../api/endPoint/endPoint";
+// import AxiosInstance from "../../../api/axios/axios";
+// import { useNavigate } from "react-router-dom";
+
+// export default function OtpVerify() {
+//   const userId = localStorage.getItem("userId");
+//   const email = localStorage.getItem("email");
+
+//   const navigate = useNavigate()
+
+//   const handleChange = (e, index) => {
+//     const value = e.target.value.replace(/\D/g, "").slice(-1);
+//     e.target.value = value;
+//     if (value) {
+//       const next = document.getElementById(`otp-${index + 1}`);
+//       if (next) next.focus();
+//     }
+//   };
+//   const handleSubmit = async (e) => {
+//     e.preventDefault();
+//     let otpValue = "";
+//     for (let i = 0; i < 6; i++) {
+//       const box = document.getElementById(`otp-${i}`);
+//       otpValue += box.value;
+//     }
+//     const data = {
+//       userId: userId,
+//       otp: otpValue,
+//     };
+//     console.log("Payload sending to API:", data);
+//     try {
+//       const response = await AxiosInstance.post(endPoints.auth.otp, data);
+
+//       if (response.data.status === true) {
+//         alert("OTP Verified Successfully");
+//         navigate('/')
+       
+//       } else {
+//         alert(response.data.message);
+         
+//       }
+//     } catch (error) {
+//       console.log("OTP verification failed", error);
+//     }
+//   };
+//   return (
+//     <div style={{ textAlign: "center", marginTop: "40px" }}>
+//       <h2>OTP Verification</h2>
+//       <p>
+//         OTP for the mail <strong>{email}</strong>
+//       </p>
+//       <h6 style={{
+//         color:'green'
+//       }}>
+//         Enter your OTP below
+//       </h6>
+
+//       <form onSubmit={handleSubmit}>
+//         <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+//           {Array.from({ length: 6 }).map((_, index) => (
+//             <input
+//               key={index}
+//               id={`otp-${index}`}
+//               type="text"
+//               maxLength="1"
+              
+//               onChange={(e) => handleChange(e, index)}
+//               style={{
+//                 width: "40px",
+//                 height: "40px",
+//                 textAlign: "center",
+//                 fontSize: "20px",
+//               }}
+//             />
+//           ))}
+//         </div>
+
+//         <br />
+//         <button type="submit" style={{ padding: "10px 20px" }}>
+//           Verify OTP
+//         </button>
+//       </form>
+//     </div>
+//   );
+// }
 
 
 

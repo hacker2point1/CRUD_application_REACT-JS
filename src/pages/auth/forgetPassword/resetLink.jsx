@@ -1,37 +1,42 @@
 import { yupResolver } from "@hookform/resolvers/yup";
-import React from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as yup from "yup";
-// import AxiosInstance from '../../../../api/axios/axios'
 import { endPoints } from "../../../../api/endPoint/endPoint";
 import { useNavigate, useParams } from "react-router-dom";
 import AxiosInstance from "../../../../api/axios/axios";
+import styles from "./resetLink.module.css";
 
 const schema = yup.object().shape({
-  password: yup.string().required(" password is required"),
+  password: yup.string().required("password is required"),
   confirm_password: yup
     .string()
-    .required("enter  your new password")
-    .min(6, "Password must be at least 6 charecters"),
+    .required("enter your new password")
+    .min(6, "Password must be at least 6 characters"),
 });
 
 export default function ResetLink() {
   const navigate = useNavigate();
+  const { userId, token } = useParams();
+  const [loading, setLoading] = useState(false);
+
   const {
     register,
     handleSubmit,
-
     formState: { errors },
   } = useForm({
     resolver: yupResolver(schema),
   });
-  const { userId, token } = useParams();
+
   const onSubmit = async (data) => {
     const updatePasswordData = {
       password: data.password,
       confirm_password: data.confirm_password,
     };
+
     try {
+      setLoading(true);
+
       const response = await AxiosInstance.post(
         `${endPoints.auth.resetLink}/${userId}/${token}`,
         updatePasswordData
@@ -45,40 +50,56 @@ export default function ResetLink() {
       }
     } catch (err) {
       console.log("error-update-password", err);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <>
-      <h1>Choose new Password</h1>
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          flexDirection: "column",
-          gap: "10px",
-        }}
-      >
-        <label style={{ color: "#FFFF" }}> Password</label>
-        <input placeholder=" password" {...register("password")} />
-        {errors.password && (
-          <span style={{ color: "red" }}>{errors.password.message}</span>
-        )}
-        <label style={{ color: "#FFFF" }}>confirm Password</label>
-        <input
-          placeholder="confirm  password"
-          {...register("confirm_password")}
-        />
-        {errors.confirm_password && (
-          <span style={{ color: "red" }}>
-            {errors.confirm_password.message}
-          </span>
-        )}
+    <div className={styles.container}>
+      <div className={styles.card}>
+        <h2 className={styles.title}>Choose New Password</h2>
 
-        <input type="submit" value={"Update  Password"} />
-      </form>
-    </>
+        <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
+          <div className={styles.formGroup}>
+            <label>Password</label>
+            <input
+              type="password"
+              placeholder="Enter new password"
+              {...register("password")}
+            />
+            {errors.password && (
+              <span className={styles.error}>{errors.password.message}</span>
+            )}
+          </div>
+
+          <div className={styles.formGroup}>
+            <label>Confirm Password</label>
+            <input
+              type="password"
+              placeholder="Confirm password"
+              {...register("confirm_password")}
+            />
+            {errors.confirm_password && (
+              <span className={styles.error}>
+                {errors.confirm_password.message}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className={styles.button}
+            disabled={loading}
+          >
+            {loading ? (
+              <div className={styles.loader}></div>
+            ) : (
+              "Update Password"
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }

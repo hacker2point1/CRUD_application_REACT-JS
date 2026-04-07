@@ -2,13 +2,10 @@ import React, { useEffect, useState } from "react";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-// import { endPoints } from '../../../../api/endPoints/endPoints'
 import { endPoints } from "../../../../api/endPoint/endPoint";
-import axios from "axios";
 import AxiosInstance from "../../../../api/axios/axios";
 import { useNavigate, useParams } from "react-router-dom";
-import { Link } from "react-router-dom";
-// import '../css/auth.css'
+import styles from "./UpdateProduct.module.css";
 
 const schema = yup.object().shape({
   title: yup.string().required("title is required"),
@@ -19,41 +16,18 @@ const schema = yup.object().shape({
 export default function UpdateProduct() {
   const { id } = useParams();
   const [productValue, setProductsValue] = useState({});
+  const [loading, setLoading] = useState(false); // ✅ added
+
   const {
     register,
     handleSubmit,
     setValue,
-    clearErrors,
     formState: { errors },
   } = useForm({
     resolver: yupResolver(schema),
   });
-  console.log("kkkkk", id);
+
   const navigate = useNavigate();
-
-  // const onSubmit = async (data) => {
-
-  //     const updateProducts = {
-  //         title: data.title,
-  //         subtitle: data.subtitle,
-  //         content: data.content
-  //     }
-  //     try {
-  //         const response = await AxiosInstance.put(`${endPoints.product.update}/${id}`, updateProducts)
-  //         console.log(response);
-
-  //         if (response.data.status === true) {
-  //             alert(response.data.message)
-  //             //   sessionStorage.setItem("token" , response.data.token)
-  //         } else {
-  //             alert(response.data.message)
-
-  //         }
-
-  //     } catch {
-  //         console.log("error");
-  //     }
-  // }
 
   useEffect(() => {
     const fetchProductDetails = async () => {
@@ -61,19 +35,23 @@ export default function UpdateProduct() {
         const response = await AxiosInstance.get(
           `${endPoints.product.details}/${id}`
         );
+
         setProductsValue(response.data.data);
+
         setValue("title", response.data.data.title);
         setValue("subtitle", response.data.data.subtitle);
         setValue("content", response.data.data.content);
-      } catch (error) {}
+      } catch (error) {
+        console.log("error");
+      }
     };
 
     fetchProductDetails();
+
     return () => {
-      clearInterval(id); //unmounting
+      clearInterval(id);
     };
   }, []);
-  console.log("productValue", productValue);
 
   const handleClick = async (data) => {
     let updateData = {
@@ -83,111 +61,146 @@ export default function UpdateProduct() {
     };
 
     try {
+      setLoading(true); // ✅ start loader
+
       const response = await AxiosInstance.put(
         `${endPoints.product.update}/${id}`,
         updateData
       );
+
       if (response.data.status === true) {
         alert(response.data.message);
         navigate("/api/post/list");
-        // if (finish) {
-        //   navigate("/api/post/list");
-        // }
-        // else {
+
         setValue("title", "");
         setValue("subtitle", "");
         setValue("content", "");
-      }
-      // }
-      else {
+      } else {
         alert(response.data.message);
       }
     } catch (error) {
       console.log("error");
+    } finally {
+      setLoading(false); // ✅ stop loader
     }
   };
 
   return (
-    <div id="login-page" className="auth-container">
-      <h3>Update Product</h3>
-      <form
-        onSubmit={handleSubmit(handleClick)}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexDirection: "column",
-          gap: "15px",
-        }}
-      >
-        <input
-          type="text"
-          placeholder="enter your title"
-          {...register("title")}
-        />
-        {errors.title && (
-          <span style={{ color: "red" }}>{errors.title.message}</span>
-        )}
+    <div className={styles.container}>
+      <div className={styles.card}>
+        <h2 className={styles.title}>Update Product</h2>
 
-        <input
-          type="text"
-          placeholder="enter your subtitle"
-          {...register("subtitle", { required: true })}
-        />
-        {errors.subtitle && (
-          <span style={{ color: "red" }}>{errors.subtitle.message}</span>
-        )}
+        <form
+          onSubmit={handleSubmit(handleClick)}
+          className={styles.form}
+        >
+          <div className={styles.formGroup}>
+            <input
+              type="text"
+              placeholder="Enter your title"
+              {...register("title")}
+            />
+            {errors.title && (
+              <span className={styles.error}>{errors.title.message}</span>
+            )}
+          </div>
 
-        <input
-          type="text"
-          placeholder="enter your content"
-          {...register("content", { required: true })}
-        />
-        {errors.content && (
-          <span style={{ color: "red" }}>{errors.content.message}</span>
-        )}
+          <div className={styles.formGroup}>
+            <input
+              type="text"
+              placeholder="Enter your subtitle"
+              {...register("subtitle")}
+            />
+            {errors.subtitle && (
+              <span className={styles.error}>{errors.subtitle.message}</span>
+            )}
+          </div>
 
-        <button type="submit">submit</button>
-      </form>
+          <div className={styles.formGroup}>
+            <input
+              type="text"
+              placeholder="Enter your content"
+              {...register("content")}
+            />
+            {errors.content && (
+              <span className={styles.error}>{errors.content.message}</span>
+            )}
+          </div>
 
-      {/* <Link to="/product/productList">
-                <button>click to show product details</button>
-            </Link> */}
+          {/* Button with Loader */}
+          <button
+            type="submit"
+            className={styles.button}
+            disabled={loading}
+          >
+            {loading ? (
+              <div className={styles.loader}></div>
+            ) : (
+              "Update Product"
+            )}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
-
-// import { React, useState, useEffect } from "react";
-// import { set, useForm } from "react-hook-form";
+// import React, { useEffect, useState } from "react";
 // import { yupResolver } from "@hookform/resolvers/yup";
 // import * as yup from "yup";
-// import { Link, useNavigate } from "react-router-dom";
-// import { endPoints } from "../../../../api/endPoints/endPoints";
+// import { useForm } from "react-hook-form";
+// // import { endPoints } from '../../../../api/endPoints/endPoints'
+// import { endPoints } from "../../../../api/endPoint/endPoint";
+// import axios from "axios";
 // import AxiosInstance from "../../../../api/axios/axios";
-// import { useParams } from "react-router-dom";
+// import { useNavigate, useParams } from "react-router-dom";
+// import { Link } from "react-router-dom";
+// // import '../css/auth.css'
 
 // const schema = yup.object().shape({
-//   title: yup.string().required("Title is required"),
+//   title: yup.string().required("title is required"),
 //   subtitle: yup.string().required("subtitle is required"),
-
 //   content: yup.string().required("content is required"),
 // });
+
 // export default function UpdateProduct() {
-//   const navigate = useNavigate();
 //   const { id } = useParams();
 //   const [productValue, setProductsValue] = useState({});
-
-//   const [finish, setFinish] = useState(false);
 //   const {
 //     register,
 //     handleSubmit,
 //     setValue,
 //     clearErrors,
-//     watch,
 //     formState: { errors },
 //   } = useForm({
 //     resolver: yupResolver(schema),
 //   });
+//   console.log("kkkkk", id);
+//   const navigate = useNavigate();
+
+//   // const onSubmit = async (data) => {
+
+//   //     const updateProducts = {
+//   //         title: data.title,
+//   //         subtitle: data.subtitle,
+//   //         content: data.content
+//   //     }
+//   //     try {
+//   //         const response = await AxiosInstance.put(`${endPoints.product.update}/${id}`, updateProducts)
+//   //         console.log(response);
+
+//   //         if (response.data.status === true) {
+//   //             alert(response.data.message)
+//   //             //   sessionStorage.setItem("token" , response.data.token)
+//   //         } else {
+//   //             alert(response.data.message)
+
+//   //         }
+
+//   //     } catch {
+//   //         console.log("error");
+//   //     }
+//   // }
+
 //   useEffect(() => {
 //     const fetchProductDetails = async () => {
 //       try {
@@ -202,9 +215,9 @@ export default function UpdateProduct() {
 //     };
 
 //     fetchProductDetails();
-//     return()=>{
-//       clearInterval(id) //unmounting
-//     }
+//     return () => {
+//       clearInterval(id); //unmounting
+//     };
 //   }, []);
 //   console.log("productValue", productValue);
 
@@ -222,14 +235,17 @@ export default function UpdateProduct() {
 //       );
 //       if (response.data.status === true) {
 //         alert(response.data.message);
-//         if (finish) {
-//           navigate("/product/list");
-//         } else {
-//           setValue("title", "");
-//           setValue("subtitle", "");
-//           setValue("content", "");
-//         }
-//       } else {
+//         navigate("/api/post/list");
+//         // if (finish) {
+//         //   navigate("/api/post/list");
+//         // }
+//         // else {
+//         setValue("title", "");
+//         setValue("subtitle", "");
+//         setValue("content", "");
+//       }
+//       // }
+//       else {
 //         alert(response.data.message);
 //       }
 //     } catch (error) {
@@ -238,77 +254,51 @@ export default function UpdateProduct() {
 //   };
 
 //   return (
-//     <>
-//       <h1>Update Product</h1>
-//       <form onSubmit={handleSubmit(handleClick)}>
-//         <label htmlFor="title">Title</label>
+//     <div id="login-page" className="auth-container">
+//       <h3>Update Product</h3>
+//       <form
+//         onSubmit={handleSubmit(handleClick)}
+//         style={{
+//           display: "flex",
+//           alignItems: "center",
+//           justifyContent: "center",
+//           flexDirection: "column",
+//           gap: "15px",
+//         }}
+//       >
 //         <input
-//           id="title"
 //           type="text"
-//           placeholder="Enter your title"
+//           placeholder="enter your title"
 //           {...register("title")}
-//           style={{ marginBottom: "10px", marginLeft: "10px" }}
 //         />
 //         {errors.title && (
-//           <span
-//             style={{ color: "red", marginBottom: "10px", marginLeft: "10px" }}
-//           >
-//             {errors.title.message}
-//           </span>
-//         )}{" "}
-//         <br />
-//         <label htmlFor="subtitle">Subtitle</label>
+//           <span style={{ color: "red" }}>{errors.title.message}</span>
+//         )}
+
 //         <input
-//           id="subtitle"
 //           type="text"
-//           placeholder="Enter your content"
-//           {...register("subtitle")}
-//           style={{ marginBottom: "10px", marginLeft: "10px" }}
+//           placeholder="enter your subtitle"
+//           {...register("subtitle", { required: true })}
 //         />
 //         {errors.subtitle && (
-//           <span
-//             style={{ color: "red", marginBottom: "10px", marginLeft: "10px" }}
-//           >
-//             {errors.subtitle.message}
-//           </span>
+//           <span style={{ color: "red" }}>{errors.subtitle.message}</span>
 //         )}
-//         <br />
-//         <label htmlFor="content">content</label>
+
 //         <input
-//           id="content"
 //           type="text"
-//           placeholder="Enter your content"
-//           {...register("content")}
-//           style={{ marginBottom: "10px", marginLeft: "10px" }}
+//           placeholder="enter your content"
+//           {...register("content", { required: true })}
 //         />
 //         {errors.content && (
-//           <span
-//             style={{ color: "red", marginBottom: "10px", marginLeft: "10px" }}
-//           >
-//             {errors.content.message}
-//           </span>
+//           <span style={{ color: "red" }}>{errors.content.message}</span>
 //         )}
-//         <br />
-//         <button
-//           type="submit"
-//           onClick={() => setFinish(false)}
-//           style={{
-//             marginRight: "10px",
-//             marginTop: "30px",
-//             padding: "8px 18px",
-//           }}
-//         >
-//           Save & Add Another
-//         </button>
-//         <button
-//           type="submit"
-//           onClick={() => setFinish(true)}
-//           style={{ padding: "8px 18px" }}
-//         >
-//           Finish
-//         </button>
-//         {/* <input type="submit" value={"Create Product"} /> */}
+
+//         <button type="submit">submit</button>
 //       </form>
-//     </>
+
+//       {/* <Link to="/product/productList">
+//                 <button>click to show product details</button>
+//             </Link> */}
+//     </div>
 //   );
 // }
